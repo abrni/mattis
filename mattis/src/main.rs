@@ -17,6 +17,8 @@ use mattis_uci::{self as uci, EngineMessage, GuiMessage, Id};
 
 use crate::SetupPosError::IllegalMove;
 
+const DEFAULT_THREADS: usize = 12;
+const MAX_THREADS: usize = 256;
 const FEN_STARTPOS: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
 #[derive(Debug, Parser, Clone)]
@@ -138,6 +140,20 @@ fn uci_loop() {
             GuiMessage::Stop => {
                 lazysmp.stop_search();
             }
+            GuiMessage::Setoption { name, value } => {
+                if !name.eq_ignore_ascii_case("Threads") {
+                    eprintln!("unknown option: {name}");
+                    continue;
+                }
+
+                match value.as_deref().map(str::parse::<usize>) {
+                    Some(Ok(threads @ 1..=MAX_THREADS)) => {
+                        lazysmp.stop_search();
+                        lazysmp = LazySMPSetup::default().thread_count(threads).create();
+                    }
+                    _ => eprintln!("invalid value for Threads: {value:?}"),
+                }
+            }
             GuiMessage::Quit => break,
             _ => eprintln!("This uci command is currently not supported."),
         }
@@ -152,6 +168,7 @@ fn print_uci_info() {
 
     println!("{name_msg}",);
     println!("{author_msg}");
+    println!("option name Threads type spin default {DEFAULT_THREADS} min 1 max {MAX_THREADS}");
     println!("{}", EngineMessage::Uciok);
 }
 

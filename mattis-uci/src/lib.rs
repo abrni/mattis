@@ -11,6 +11,8 @@ pub enum ParseError {
     DebugInvalid,
     #[error("position must be `startpos` or `fen <fenstring>`")]
     PositionInvalid,
+    #[error("setoption must be `setoption name <id> [value <x>]`")]
+    SetoptionInvalid,
     #[error("go command contained an unknown setting")]
     UnknownGoSetting,
 }
@@ -20,10 +22,7 @@ pub enum GuiMessage {
     Uci,
     Debug(bool),
     Isready,
-    // TODO: Setoption {
-    //     id: String,
-    //     value: String,
-    // },
+    Setoption { name: String, value: Option<String> },
     // TODO: Register
     Ucinewgame,
     Position { pos: Position, moves: Vec<String> },
@@ -76,9 +75,29 @@ impl GuiMessage {
                 let (pos, moves) = parse_position(rest)?;
                 Ok(Self::Position { pos, moves })
             }
+            "setoption" => parse_setoption(rest),
             _ => Err(ParseError::UnknownCommand),
         }
     }
+}
+
+fn parse_setoption(text: &str) -> Result<GuiMessage, ParseError> {
+    let mut tokens = text.split_whitespace();
+    if tokens.next() != Some("name") {
+        return Err(ParseError::SetoptionInvalid);
+    }
+
+    let tokens: Vec<&str> = tokens.collect();
+    let (name, value) = match tokens.iter().position(|&t| t == "value") {
+        Some(i) => (&tokens[..i], Some(tokens[i + 1..].join(" "))),
+        None => (&tokens[..], None),
+    };
+
+    if name.is_empty() {
+        return Err(ParseError::SetoptionInvalid);
+    }
+
+    Ok(GuiMessage::Setoption { name: name.join(" "), value })
 }
 
 fn parse_position(text: &str) -> Result<(Position, Vec<String>), ParseError> {
