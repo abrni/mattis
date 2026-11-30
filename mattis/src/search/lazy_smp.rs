@@ -157,14 +157,18 @@ impl LazySMP {
             .soft_time(soft_time)
             .start_now();
 
-        // Make sure, we extract the stop flag from the time manager, so we can stop the search at will
-        let stop_flag = time_man.raw_stop_flag();
-        self.search_stop_flag = Some(stop_flag);
-
         // Estimate a very rough evaluation result for the first aspiration window
         // TODO: maybe the main search thread should do this?
         // TODO: Or maybe test, if this is even worth it at all?
-        let (estimate_eval, estimate_bestmove) = self.presearch(&search_config);
+        let (estimate_eval, estimate_bestmove, ctx) = self.presearch(&search_config);
+        let Some(estimate_bestmove) = estimate_bestmove else {
+            report_after_search(search_config.report_mode, ctx.stats);
+            return Ok(());
+        };
+
+        // Make sure, we extract the stop flag from the time manager, so we can stop the search at will
+        let stop_flag = time_man.raw_stop_flag();
+        self.search_stop_flag = Some(stop_flag);
 
         // Create the Message for telling the threads to start searching
         let message = Message::StartSearch(Arc::new(ThreadConfig {
@@ -199,7 +203,10 @@ impl LazySMP {
             .unwrap_or(false)
     }
 
-    fn presearch(&self, config: &SearchConfig) -> (Eval, ChessMove) {
+    /// Runs alpha beta once at depth 1 to produce rough estimates of the
+    /// evaluation and best move.
+    /// If there is no valid move to play, the best move will be `None`.
+    fn presearch(&self, config: &SearchConfig) -> (Eval, Option<ChessMove>, ABContext) {
         let mut ctx = ABContext {
             time_man: Limits::new().start_now(),
             stats: SearchStats::default(),
@@ -219,7 +226,7 @@ impl LazySMP {
             false,
         );
 
-        (score, self.ttable.load_move(self.board.position_key).unwrap())
+        (score, self.ttable.load_move(self.board.position_key), ctx)
     }
 }
 
