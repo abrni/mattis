@@ -5,7 +5,7 @@ use std::{
 
 use clap::{Parser, Subcommand};
 use mattis::{
-    board::Board,
+    board::{Board, FenError},
     notation::SmithNotation,
     perft::perft_full,
     search::{
@@ -14,6 +14,8 @@ use mattis::{
     },
 };
 use mattis_uci::{self as uci, EngineMessage, GuiMessage, Id};
+
+use crate::SetupPosError::IllegalMove;
 
 const FEN_STARTPOS: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
@@ -117,10 +119,12 @@ fn uci_loop() {
                 lazysmp.stop_search();
             }
             GuiMessage::Isready => println!("{}", EngineMessage::Readyok),
-            GuiMessage::Position { pos, moves } => {
-                setup_position(&mut board, pos, &moves);
-                lazysmp.set_board(board.clone());
-            }
+            GuiMessage::Position { pos, moves } => match setup_position(pos, &moves) {
+                Ok(new_board) => {
+                    board = new_board;
+                }
+                Err(e) => eprintln!("invalid position: {e}"),
+            },
             GuiMessage::Go(go) => {
                 let config = SearchConfig {
                     report_mode: ReportMode::Uci,
@@ -128,6 +132,7 @@ fn uci_loop() {
                     go,
                 };
 
+                lazysmp.set_board(board.clone());
                 if lazysmp.start_search(config).is_err() {
                     eprintln!("Already searching");
                 };
@@ -152,25 +157,30 @@ fn print_uci_info() {
     println!("{}", EngineMessage::Uciok);
 }
 
-fn setup_position(board: &mut Board, pos: uci::Position, moves: &[String]) {
+#[derive(Debug, thiserror::Error)]
+enum SetupPosError {
+    #[error("invalid fen: {0}")]
+    InvalidFen(#[from] FenError),
+    #[error("illegal move: {0}")]
+    IllegalMove(String),
+}
+
+fn setup_position(pos: uci::Position, moves: &[String]) -> Result<Board, SetupPosError> {
     let fen = match &pos {
         uci::Position::Fen(fen) => fen,
         uci::Position::Startpos => FEN_STARTPOS,
     };
 
-    *board = Board::from_fen(fen).unwrap();
+    let mut board = Board::from_fen(fen)?;
 
     for move_str in moves {
-        let chess_move = board.find_move::<SmithNotation>(move_str);
+        let chess_move = board
+            .find_move::<SmithNotation>(move_str)
+            .ok_or_else(|| IllegalMove(move_str.clone()))?;
 
-        if let Some(cm) = chess_move {
-            board.make_move(cm);
-        } else {
-            *board = Board::from_fen(FEN_STARTPOS).unwrap();
-            println!("Invalid move `{move_str}`. Setting up `startpos` instead.");
-            break;
-        }
+        board.make_move(chess_move);
     }
 
     board.ply = 0;
+    Ok(board)
 }

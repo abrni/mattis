@@ -175,13 +175,13 @@ impl Board {
             }
         }
 
-        if parts[3].chars().count() > 2 {
-            return Err(FenError::InvalidCastlePerms);
-        }
-
         if parts[3] != "-" {
-            let file = File::from_char(parts[3].chars().next().unwrap()).ok_or(FenError::InvalidEnPassantSquare)?;
-            let rank = Rank::from_char(parts[3].chars().nth(1).unwrap()).ok_or(FenError::InvalidEnPassantSquare)?;
+            let mut chars = parts[3].chars();
+            let (Some(file), Some(rank), None) = (chars.next(), chars.next(), chars.next()) else {
+                return Err(FenError::InvalidEnPassantSquare);
+            };
+            let file = File::from_char(file).ok_or(FenError::InvalidEnPassantSquare)?;
+            let rank = Rank::from_char(rank).ok_or(FenError::InvalidEnPassantSquare)?;
             let square = Square::from_file_rank(file, rank);
             board.en_passant = Some(square);
         }
