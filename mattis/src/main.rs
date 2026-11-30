@@ -94,10 +94,18 @@ fn uci_loop() {
 
     loop {
         input.clear();
-        stdin.read_line(&mut input).expect("Must be able to read from stdin");
+
+        match stdin.read_line(&mut input) {
+            Ok(0) => break,
+            Ok(_) => (),
+            Err(e) => {
+                eprintln!("can't read from stdin: {e}");
+                break;
+            }
+        }
 
         let Ok(message) = GuiMessage::parse(&input) else {
-            println!("Received unknown command");
+            eprintln!("Received unknown command");
             continue;
         };
 
@@ -121,19 +129,18 @@ fn uci_loop() {
                 };
 
                 if lazysmp.start_search(config).is_err() {
-                    println!("Already searching");
+                    eprintln!("Already searching");
                 };
             }
             GuiMessage::Stop => {
                 lazysmp.stop_search();
             }
-            GuiMessage::Quit => {
-                lazysmp.stop_search();
-                return;
-            }
-            _ => println!("This uci command is currently not supported."),
+            GuiMessage::Quit => break,
+            _ => eprintln!("This uci command is currently not supported."),
         }
     }
+
+    lazysmp.stop_search();
 }
 
 fn print_uci_info() {
