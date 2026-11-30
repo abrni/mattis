@@ -28,6 +28,7 @@ pub struct SearchConfig {
 
 #[derive(Debug, Clone)]
 struct ThreadConfig {
+    board: Board,
     report_mode: ReportMode,
     time_man: TimeMan,
     estimate_eval: Eval,
@@ -38,7 +39,6 @@ struct ThreadConfig {
 #[derive(Debug, Clone)]
 enum Message {
     StartSearch(Arc<ThreadConfig>),
-    SetupBoard(Box<Board>),
     Quit,
 }
 
@@ -107,7 +107,6 @@ impl LazySMPSetup {
             supporters,
             ttable,
             search_stop_flag: None,
-            board: Board::startpos(),
             bus,
         }
     }
@@ -118,7 +117,6 @@ pub struct LazySMP {
     supporters: Vec<JoinHandle<()>>,
     ttable: Arc<TranspositionTable>,
     search_stop_flag: Option<Arc<AtomicBool>>,
-    board: Board,
     bus: Bus<Message>,
 }
 
@@ -127,17 +125,10 @@ impl LazySMP {
         self.ttable.reset();
     }
 
-    pub fn set_board(&mut self, board: Board) {
-        self.board = board.clone();
-
-        let message = Message::SetupBoard(Box::new(board));
-        self.bus.broadcast(message);
-    }
-
     /// Starts a new search.
     ///
     /// Fails, if a search is already running
-    pub fn start_search(&mut self, search_config: SearchConfig) -> Result<(), AlreadyRunning> {
+    pub fn start_search(&mut self, mut board: Board, search_config: SearchConfig) -> Result<(), AlreadyRunning> {
         if self.is_search_running() {
             return Err(AlreadyRunning);
         }
@@ -148,7 +139,7 @@ impl LazySMP {
         self.ttable.next_age();
 
         // Calculate the time limit and create the time manager
-        let (hard_time, soft_time) = calculate_time_limit(&search_config.go, self.board.color).unzip();
+        let (hard_time, soft_time) = calculate_time_limit(&search_config.go, board.color).unzip();
 
         let time_man = Limits::new()
             .depth(search_config.go.depth.map(|d| d as u16))
@@ -160,7 +151,7 @@ impl LazySMP {
         // Estimate a very rough evaluation result for the first aspiration window
         // TODO: maybe the main search thread should do this?
         // TODO: Or maybe test, if this is even worth it at all?
-        let (estimate_eval, estimate_bestmove, ctx) = self.presearch(&search_config);
+        let (estimate_eval, estimate_bestmove, ctx) = self.presearch(&mut board, &search_config);
         let Some(estimate_bestmove) = estimate_bestmove else {
             report_after_search(search_config.report_mode, ctx.stats);
             return Ok(());
@@ -172,6 +163,7 @@ impl LazySMP {
 
         // Create the Message for telling the threads to start searching
         let message = Message::StartSearch(Arc::new(ThreadConfig {
+            board,
             report_mode: search_config.report_mode,
             time_man: time_man.clone(),
             estimate_eval,
@@ -206,7 +198,7 @@ impl LazySMP {
     /// Runs alpha beta once at depth 1 to produce rough estimates of the
     /// evaluation and best move.
     /// If there is no valid move to play, the best move will be `None`.
-    fn presearch(&self, config: &SearchConfig) -> (Eval, Option<ChessMove>, ABContext) {
+    fn presearch(&self, board: &mut Board, config: &SearchConfig) -> (Eval, Option<ChessMove>, ABContext) {
         let mut ctx = ABContext {
             time_man: Limits::new().start_now(),
             stats: SearchStats::default(),
@@ -220,13 +212,13 @@ impl LazySMP {
             -Eval::MAX,
             Eval::MAX,
             1,
-            &mut self.board.clone(),
+            board,
             &mut ctx,
             config.allow_null_pruning,
             false,
         );
 
-        (score, self.ttable.load_move(self.board.position_key), ctx)
+        (score, self.ttable.load_move(board.position_key), ctx)
     }
 }
 
@@ -243,13 +235,12 @@ impl Drop for LazySMP {
 }
 
 fn search_thread(kind: ThreadKind, ttable: Arc<TranspositionTable>, mut rx: BusReader<Message>) {
-    let mut board = Board::startpos();
-
     loop {
         match rx.recv().unwrap() {
-            Message::SetupBoard(new_board) => board = *new_board,
             Message::Quit => break,
             Message::StartSearch(config) => {
+                let mut board = config.board.clone();
+
                 let ctx = ABContext {
                     time_man: config.time_man.clone(),
                     stats: SearchStats::default(),

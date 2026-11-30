@@ -82,8 +82,7 @@ fn single_search(pos: &str, null_pruning: bool) {
 
     let mut lazysmp = LazySMPSetup::default().create();
     let board = Board::from_fen(pos).unwrap();
-    lazysmp.set_board(board);
-    lazysmp.start_search(config).unwrap();
+    lazysmp.start_search(board, config).unwrap();
     while lazysmp.is_search_running() {}
 }
 
@@ -132,8 +131,7 @@ fn uci_loop() {
                     go,
                 };
 
-                lazysmp.set_board(board.clone());
-                if lazysmp.start_search(config).is_err() {
+                if lazysmp.start_search(board.clone(), config).is_err() {
                     eprintln!("Already searching");
                 };
             }
