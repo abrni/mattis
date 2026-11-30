@@ -325,7 +325,7 @@ pub fn calculate_time_limit(go: &uci::Go, color: Color) -> Option<(Duration, Dur
     let cap = time.saturating_sub(OVERHEAD);
 
     let budget = (time + inc * (movestogo - 1)).saturating_sub(OVERHEAD * movestogo);
-    let soft_limit = Duration::min(budget / movestogo, cap);
+    let soft_limit = Duration::min(budget / movestogo, cap * 2 / 3);
     let hard_limit = (soft_limit * 5).min(time * 3 / 10).max(soft_limit).min(cap);
 
     Some((hard_limit, soft_limit))
