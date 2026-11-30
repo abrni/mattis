@@ -144,7 +144,7 @@ impl TimeMan {
     }
 
     pub fn force_stop(&mut self) {
-        self.stop.store(true, Ordering::Relaxed);
+        self.stop.store(true, Ordering::Release);
         self.cached_stop = true;
     }
 }

@@ -180,7 +180,7 @@ impl LazySMP {
     /// Stops the search, if it is running. Otherwise nothing happens.
     pub fn stop_search(&mut self) {
         if let Some(stop_flag) = self.search_stop_flag.take() {
-            stop_flag.store(true, Ordering::Relaxed)
+            stop_flag.store(true, Ordering::Release)
         }
     }
 
@@ -191,7 +191,7 @@ impl LazySMP {
         //   - and this flag is set to `false`, meaning the search hasn't stopped.
         self.search_stop_flag
             .as_ref()
-            .map(|s| !s.load(Ordering::Relaxed))
+            .map(|s| !s.load(Ordering::Acquire))
             .unwrap_or(false)
     }
 
@@ -290,8 +290,8 @@ fn search_as_main(
             .pv(board, ctx.stats.depth as usize, Some(estimate_bestmove));
     }
 
-    report_after_search(report_mode, ctx.stats);
     ctx.time_man.force_stop();
+    report_after_search(report_mode, ctx.stats);
 }
 
 fn search_as_supporter(thread_num: u32, expected_eval: Eval, board: &mut Board, mut ctx: ABContext) {
