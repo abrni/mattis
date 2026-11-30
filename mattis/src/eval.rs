@@ -98,7 +98,7 @@ pub fn evaluation(board: &Board) -> Eval {
         let file = square.file();
         if bb_all_pawns.intersection(FILE_BITBOARDS[file]).is_empty() {
             eval += ROOK_ON_OPEN_FILE_BONUS;
-        } else if bb_op_pawns.intersection(FILE_BITBOARDS[file]).is_empty() {
+        } else if bb_my_pawns.intersection(FILE_BITBOARDS[file]).is_empty() {
             eval += ROOK_ON_SEMI_OPEN_FILE_BONUS;
         }
     }
@@ -107,7 +107,7 @@ pub fn evaluation(board: &Board) -> Eval {
         let file = square.file();
         if bb_all_pawns.intersection(FILE_BITBOARDS[file]).is_empty() {
             eval -= ROOK_ON_OPEN_FILE_BONUS;
-        } else if bb_my_pawns.intersection(FILE_BITBOARDS[file]).is_empty() {
+        } else if bb_op_pawns.intersection(FILE_BITBOARDS[file]).is_empty() {
             eval -= ROOK_ON_SEMI_OPEN_FILE_BONUS;
         }
     }
@@ -116,7 +116,7 @@ pub fn evaluation(board: &Board) -> Eval {
         let file = square.file();
         if bb_all_pawns.intersection(FILE_BITBOARDS[file]).is_empty() {
             eval += QUEEN_ON_OPEN_FILE_BONUS;
-        } else if bb_op_pawns.intersection(FILE_BITBOARDS[file]).is_empty() {
+        } else if bb_my_pawns.intersection(FILE_BITBOARDS[file]).is_empty() {
             eval += QUEEN_ON_SEMI_OPEN_FILE_BONUS;
         }
     }
@@ -125,7 +125,7 @@ pub fn evaluation(board: &Board) -> Eval {
         let file = square.file();
         if bb_all_pawns.intersection(FILE_BITBOARDS[file]).is_empty() {
             eval -= QUEEN_ON_OPEN_FILE_BONUS;
-        } else if bb_my_pawns.intersection(FILE_BITBOARDS[file]).is_empty() {
+        } else if bb_op_pawns.intersection(FILE_BITBOARDS[file]).is_empty() {
             eval -= QUEEN_ON_SEMI_OPEN_FILE_BONUS;
         }
     }
