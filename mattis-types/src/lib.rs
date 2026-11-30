@@ -673,6 +673,14 @@ impl Square {
         unsafe { Rank::unchecked_transmute_from(rank) }
     }
 
+    #[must_use]
+    pub fn relative_rank(self, color: Color) -> Rank {
+        match color {
+            Color::White => self.rank(),
+            Color::Black => self.rank().mirrored(),
+        }
+    }
+
     /// # Safety
     /// Leads to UB, if the result is not in range (0..=64).
     #[must_use]

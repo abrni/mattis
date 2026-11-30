@@ -230,6 +230,34 @@ impl Board {
         }
     }
 
+    /// Returns the same position seen from the other side: the board mirrored vertically
+    /// with the colors swapped. The move history is not carried over.
+    #[must_use]
+    pub fn flipped(&self) -> Self {
+        let mirror = |square: Square| Square::from_file_rank(square.file(), square.rank().mirrored());
+
+        let mut board = Board::new();
+
+        for (i, piece) in self.pieces.iter().enumerate() {
+            let square = Square::try_from_primitive(i as u8).unwrap();
+            board.pieces[mirror(square)] = piece.map(|p| Piece::new(p.piece_type(), p.color().flipped()));
+        }
+
+        board.color = self.color.flipped();
+        board.en_passant = self.en_passant.map(mirror);
+
+        // white perms are the low two bits, black perms the high two bits
+        let perms = self.castle_perms.as_u8();
+        board.castle_perms = CastlePerms::from_u8((perms & 0b0011) << 2 | perms >> 2);
+
+        board.fifty_move = self.fifty_move;
+        board.ply = self.ply;
+
+        board.position_key = board.generate_position_key();
+        board.update_redundant_data();
+        board
+    }
+
     pub fn as_fen(&self) -> String {
         let mut fen = String::new();
 
@@ -543,6 +571,15 @@ mod tests {
         assert_eq!(board.generate_position_key(), board.position_key);
         // assert_eq!(board.generate_position_key(), 0);
         // assert_eq!(board.position_key, 0);
+    }
+
+    #[test]
+    fn flipped() {
+        let board = Board::from_fen("rnbqkbnr/pp1ppppp/8/2pP4/8/8/PPP1PPPP/RNBQKBNR w Kq c6 0 3").unwrap();
+        let expected = Board::from_fen("rnbqkbnr/ppp1pppp/8/8/2Pp4/8/PP1PPPPP/RNBQKBNR b Qk c3 0 3").unwrap();
+
+        assert_eq!(board.flipped(), expected);
+        assert_eq!(board.flipped().flipped(), board);
     }
 
     #[test]

@@ -77,7 +77,7 @@ pub fn evaluation(board: &Board) -> Eval {
         }
 
         if my_passed_masks[square].intersection(bb_op_pawns).is_empty() {
-            eval += PASSED_PAWN_BONUS[square.rank()];
+            eval += PASSED_PAWN_BONUS[square.relative_rank(my_color)];
         }
     }
 
@@ -87,7 +87,7 @@ pub fn evaluation(board: &Board) -> Eval {
         }
 
         if op_passed_masks[square].intersection(bb_my_pawns).is_empty() {
-            eval -= PASSED_PAWN_BONUS[square.rank().mirrored()];
+            eval -= PASSED_PAWN_BONUS[square.relative_rank(op_color)];
         }
     }
 
@@ -333,3 +333,31 @@ const KING_ENDGAME_SQUARE_TABLE: [i16; 64] = [
     -30,-20,-10,  0,  0,-10,-20,-30,  // 7
     -50,-40,-30,-20,-20,-30,-40,-50,  // 8
 ];
+
+#[cfg(test)]
+mod tests {
+    use super::evaluation;
+    use crate::board::Board;
+
+    #[test]
+    fn eval_is_color_symmetric() {
+        let fens = [
+            "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+            "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1",
+            "4k3/1P6/8/8/8/8/8/4K3 w - - 0 1",
+            "4k3/8/8/2p5/8/8/6P1/4K3 w - - 0 1",
+            "8/1p3k2/8/P7/8/5K2/7p/8 w - - 0 1",
+            "r3k3/1pp5/8/8/8/8/PP3P2/R2QK2R w - - 0 1",
+            "3rk3/p1q5/8/8/8/8/P1P5/2RQK3 w - - 0 1",
+            "4k3/p1p1p3/8/8/8/8/P2P3P/2B1KB2 w - - 0 1",
+            "8/5k2/8/3p4/8/2K5/4P3/8 w - - 0 1",
+            "rnbqkbnr/ppp1pppp/8/8/3pP3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 3",
+        ];
+
+        for fen in fens {
+            let board = Board::from_fen(fen).unwrap();
+            let flipped = board.flipped();
+            assert_eq!(evaluation(&board), evaluation(&flipped), "{fen} {}", flipped.as_fen());
+        }
+    }
+}
