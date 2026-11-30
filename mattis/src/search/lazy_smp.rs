@@ -277,7 +277,7 @@ fn search_as_main(
     let mut iterative_deepening = IterativeDeepening::new(estimate_eval, 1);
 
     while let Some(stats) = iterative_deepening.next_depth(board, &mut ctx) {
-        report_after_depth(report_mode, stats);
+        report_after_depth(report_mode, stats, &ctx);
     }
 
     // Under extreme time pressure, the iterative deepening can be stopped very early.
@@ -307,22 +307,26 @@ fn search_as_supporter(thread_num: u32, expected_eval: Eval, board: &mut Board, 
 }
 
 pub fn calculate_time_limit(go: &uci::Go, color: Color) -> Option<(Duration, Duration)> {
+    const OVERHEAD: Duration = Duration::from_millis(30);
+
+    if let Some(movetime) = go.movetime {
+        let limit = Duration::from_millis(movetime as u64).saturating_sub(OVERHEAD);
+        return Some((limit, limit));
+    }
+
     let (time, inc) = match color {
-        Color::White => (go.wtime, go.winc),
-        Color::Black => (go.btime, go.binc),
+        Color::White => (go.wtime?, go.winc.unwrap_or(0)),
+        Color::Black => (go.btime?, go.binc.unwrap_or(0)),
     };
 
-    let time = time.or(go.movetime).map(|t| t as f64);
-    let inc = inc.unwrap_or(0) as f64;
-    let movestogo = go.movestogo.unwrap_or(30) as f64;
+    let time = Duration::from_millis(time as u64);
+    let inc = Duration::from_millis(inc as u64);
+    let movestogo = go.movestogo.unwrap_or(30).max(1);
+    let cap = time.saturating_sub(OVERHEAD);
 
-    time.map(|t| {
-        let hard_limit = t / 2.0;
-        let hard_limit = Duration::from_micros((hard_limit * 1000.0) as u64);
+    let budget = (time + inc * (movestogo - 1)).saturating_sub(OVERHEAD * movestogo);
+    let soft_limit = Duration::min(budget / movestogo, cap);
+    let hard_limit = (soft_limit * 5).min(time * 3 / 10).max(soft_limit).min(cap);
 
-        let soft_limit = (t + (movestogo * inc)) / movestogo;
-        let soft_limit = Duration::from_micros((soft_limit * 1000.0) as u64);
-
-        (hard_limit, soft_limit)
-    })
+    Some((hard_limit, soft_limit))
 }

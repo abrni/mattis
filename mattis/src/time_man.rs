@@ -62,7 +62,7 @@ impl Limits {
         TimeMan {
             start_time: Instant::now(),
             hard_time_limit: self.hard_time_limit,
-            soft_time_limit: self.hard_time_limit,
+            soft_time_limit: self.soft_time_limit,
             node_limit: self.node_limit,
             depth_limit: self.depth_limit,
             stop: Arc::clone(&self.stop),
@@ -89,6 +89,10 @@ pub struct TimeMan {
 }
 
 impl TimeMan {
+    pub fn start_time(&self) -> Instant {
+        self.start_time
+    }
+
     pub fn node_limit(&self) -> u64 {
         self.node_limit
     }
@@ -123,6 +127,7 @@ impl TimeMan {
         should_stop
     }
 
+    /// Estimates if we have enough time for another iterative deepening step.
     pub fn enough_time_for_next_depth(&mut self, stats: &SearchStats) -> bool {
         if self.stop(stats, false) {
             return false;
@@ -132,15 +137,13 @@ impl TimeMan {
             return true;
         }
 
-        let time_used = Instant::now().duration_since(self.start_time);
-
-        let time_left = (self.start_time + self.soft_time_limit)
-            .checked_duration_since(Instant::now())
-            .unwrap_or(Duration::ZERO);
-
-        let expected_next_time = time_used * 10;
-
-        expected_next_time < time_left
+        // TODO: This assumes the next depth costs at most about 2x the time spent so far.
+        // If earlier depths were cheap TT hits (e.g. from the previous move's search),
+        // the first real depth can cost far more, so we overshoot the soft limit,
+        // in the worst case up to the hard limit.
+        // Check whether this is a problem in practice!
+        let elapsed = self.start_time.elapsed();
+        elapsed < self.soft_time_limit / 3
     }
 
     pub fn force_stop(&mut self) {

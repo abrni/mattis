@@ -404,7 +404,7 @@ pub enum ReportMode {
     Full,
 }
 
-fn report_after_depth(mode: ReportMode, stats: SearchStats) {
+fn report_after_depth(mode: ReportMode, stats: SearchStats, ctx: &ABContext) {
     match mode {
         ReportMode::Uci => {
             let info = EngineMessage::Info(uci::Info {
@@ -414,6 +414,7 @@ fn report_after_depth(mode: ReportMode, stats: SearchStats) {
                 // FIXME: Mate score can be off by 1 at low depths,
                 // because the score comes straight from the hashtable which stored the entry one move ago.
                 score: Some(uci::Score(stats.score)),
+                time: Some(ctx.time_man.start_time().elapsed().as_millis() as u32),
                 ..Default::default()
             });
 
