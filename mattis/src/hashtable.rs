@@ -268,9 +268,13 @@ impl TranspositionTable {
         }
 
         while pv.len() < depth {
-            let Some(m) = self.load_move(board.position_key) else { break };
-            board.make_move(m);
-            pv.push(m);
+            let Some(data) = self.load(board.position_key) else { break };
+
+            if data.kind != EntryType::Exact || data.cmove.is_nomove() || !board.make_move(data.cmove) {
+                break;
+            }
+
+            pv.push(data.cmove);
         }
 
         for _ in 0..pv.len() {

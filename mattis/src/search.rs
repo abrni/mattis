@@ -239,7 +239,6 @@ fn alpha_beta(
     board.generate_all_moves(&mut moves);
 
     let mut best_move = ChessMove::default(); // Will contain the best move we found during the search.
-    let mut best_score = -Eval::MAX; // TODO: do we really need this?
     let mut legal_moves = 0; // Counts the number of legal moves. Not every generated move is necessarily legal.
     let mut alpha_changed = false; // signals if alpha has changed during the evaluation of each move
 
@@ -304,6 +303,7 @@ fn alpha_beta(
         } else if score > alpha {
             alpha = score;
             alpha_changed = true;
+            best_move = m;
 
             // Record the bestmove of the root position, so we don't have to rely on the transposition table to get it.
             if board.ply == 0 {
@@ -319,11 +319,6 @@ fn alpha_beta(
                 *ctx.search_history.entry_mut(piece, m.end()) += depth as u64; // TODO: is this better: += depth * depth or 2^depth?
             }
         }
-
-        if score > best_score {
-            best_move = m;
-            best_score = score;
-        }
     }
 
     // If we haven't found any legal move, we are either in checkmate or in a stalemate.
@@ -338,14 +333,13 @@ fn alpha_beta(
     // Store the best move we found in the hashtable.
     // If we have not improved alpha, we mark the best move as an alpha-cutoff.
     // Otherwise we can return the exact score.
-    let hashentry_kind = if alpha_changed {
-        EntryType::Exact
+    let (hashentry_kind, move_to_store) = if alpha_changed {
+        (EntryType::Exact, best_move)
     } else {
-        EntryType::Alpha
+        (EntryType::Alpha, pv_move.unwrap_or_default())
     };
-    let score = if alpha_changed { alpha } else { best_score }; // TODO: I think, weh should be able to always use alpha here?
     ctx.transposition_table
-        .store(board, score, best_move, depth, hashentry_kind);
+        .store(board, alpha, move_to_store, depth, hashentry_kind);
 
     alpha
 }
