@@ -11,7 +11,7 @@ pub struct Limits {
     hard_time_limit: Duration,
     soft_time_limit: Duration,
     node_limit: u64,
-    depth_limit: u16,
+    depth_limit: u8,
     stop: Arc<AtomicBool>,
 }
 
@@ -21,7 +21,7 @@ impl Limits {
             hard_time_limit: Duration::MAX,
             soft_time_limit: Duration::MAX,
             node_limit: u64::MAX,
-            depth_limit: u16::MAX,
+            depth_limit: u8::MAX,
             stop: Arc::new(AtomicBool::new(false)),
         }
     }
@@ -50,7 +50,7 @@ impl Limits {
         self
     }
 
-    pub fn depth(&mut self, limit: Option<u16>) -> &mut Self {
+    pub fn depth(&mut self, limit: Option<u8>) -> &mut Self {
         if let Some(limit) = limit {
             self.depth_limit = limit;
         }
@@ -83,7 +83,7 @@ pub struct TimeMan {
     hard_time_limit: Duration,
     soft_time_limit: Duration,
     node_limit: u64,
-    depth_limit: u16,
+    depth_limit: u8,
     stop: Arc<AtomicBool>,
     cached_stop: bool,
 }
@@ -105,7 +105,7 @@ impl TimeMan {
         self.soft_time_limit
     }
 
-    pub fn depth_limit(&self) -> u16 {
+    pub fn depth_limit(&self) -> u8 {
         self.depth_limit
     }
 

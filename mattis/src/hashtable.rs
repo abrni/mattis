@@ -6,6 +6,7 @@ use std::sync::atomic::{AtomicU64, AtomicU8, Ordering};
 pub type PrincipalVariation = SmallVec<[ChessMove; 10]>;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[repr(u8)]
 pub enum EntryType {
     #[default]
     Exact,
@@ -22,26 +23,66 @@ pub enum Probe {
 #[derive(Debug, Default)]
 struct Entry {
     key: AtomicU64,
-    data: AtomicU64,
+    data: AtomicPackedData,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Data {
     pub score: Eval,
     pub cmove: ChessMove,
-    pub depth: u16,
+    pub depth: u8,
     pub kind: EntryType,
     pub age: u8,
+    pub signature: u16,
+}
+
+impl Data {
+    fn pack(self) -> PackedData {
+        PackedData(
+            self.score.inner() as u16 as u64
+                | (self.cmove.into_inner() as u64) << 16
+                | (self.depth as u64) << 32
+                | (self.kind as u64) << 40
+                | ((self.age & 0x3F) as u64) << 42
+                | (self.signature as u64) << 48,
+        )
+    }
+
+    fn unpack(packed: PackedData) -> Self {
+        let packed = packed.0;
+        Self {
+            score: Eval::from(packed as u16 as i16),
+            cmove: ChessMove::from_raw_value((packed >> 16) as u16),
+            depth: (packed >> 32) as u8,
+            // Safety: The packed value can only be created from valid Data
+            kind: unsafe { std::mem::transmute(((packed >> 40) & 0x3) as u8) },
+            age: (packed >> 42) as u8 & 0x3F,
+            signature: (packed >> 48) as u16,
+        }
+    }
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+struct PackedData(u64);
+
+#[derive(Debug, Default)]
+struct AtomicPackedData(AtomicU64);
+
+impl AtomicPackedData {
+    pub fn load(&self, ordering: Ordering) -> PackedData {
+        PackedData(self.0.load(ordering))
+    }
+
+    pub fn store(&self, v: PackedData, ordering: Ordering) {
+        self.0.store(v.0, ordering)
+    }
 }
 
 impl Entry {
     /// Stores the given data in the the table entry.
     fn store(&self, key: u64, data: Data) {
-        // Safety: Transmuting to a u64 is fine, because `Data` has a size of exactly 64 bits.
-        let data: u64 = unsafe { std::mem::transmute(data) };
-        let key = data ^ key;
-
-        self.key.store(key, Ordering::Relaxed);
+        let data = data.pack();
+        self.key.store(key ^ data.0, Ordering::Relaxed);
         self.data.store(data, Ordering::Relaxed);
     }
 
@@ -50,19 +91,19 @@ impl Entry {
     /// Loading fails, if the given `key` does not match the stored key.
     /// In that case, the entry is either empty or contains data associated with a different key.
     fn load(&self, key: u64) -> Option<Data> {
-        // Load both key and data and decode the key.
-        let encoded_key = self.key.load(Ordering::Relaxed);
         let data = self.data.load(Ordering::Relaxed);
-        let decoded_key = encoded_key ^ data;
+        let stored_key = self.key.load(Ordering::Relaxed);
 
-        if decoded_key == key {
-            // Safety: We only transmute after checking the decoded key.
-            // if the key doesn't match, we do not transmute and return `None` instead.
-            let data: Data = unsafe { std::mem::transmute(data) };
-            Some(data)
+        if stored_key ^ data.0 == key {
+            Some(Data::unpack(data))
         } else {
             None
         }
+    }
+
+    // Loads the stored data unconditionally without validating the position key.
+    fn load_unchecked(&self) -> Data {
+        Data::unpack(self.data.load(Ordering::Relaxed))
     }
 }
 
@@ -102,7 +143,7 @@ impl TranspositionTable {
         self.current_age.store(0, Ordering::Relaxed);
         for entry in self.data.iter() {
             entry.key.store(0, Ordering::Relaxed);
-            entry.data.store(0, Ordering::Relaxed);
+            entry.data.store(PackedData::default(), Ordering::Relaxed);
         }
     }
 
@@ -129,18 +170,27 @@ impl TranspositionTable {
         self.load(key).map(|data| data.cmove)
     }
 
-    pub fn store(&self, board: &Board, score: Eval, cmove: ChessMove, depth: u16, kind: EntryType) {
+    pub fn store(&self, board: &Board, score: Eval, cmove: ChessMove, depth: u8, kind: EntryType) {
         // Load currently stored data
         let table_entry = self.entry(board.position_key);
-        let entry_data = table_entry.load(board.position_key);
-        let current_table_age = self.current_age.load(Ordering::Relaxed);
+        let entry_data = table_entry.load_unchecked();
+        let current_age = self.current_age.load(Ordering::Relaxed);
 
-        // Its possible, that we encounter hash collisions. We do not override the existing entry if:
-        // - the existing entry contains valid data (i.e. it is not corrupted)
-        // - and this data is from the current table age
-        // - and this data contains a move from a higher search depth than we are trying to store
-        //   (i.e. the existing move is more acurate)
-        if entry_data.is_some_and(|data| data.age == current_table_age && data.depth > depth) {
+        let is_same_position = entry_data.signature == board.position_key as u16;
+        let is_same_age = entry_data.age == current_age;
+
+        let keep_old =
+            // Option 1: the position is already stored in this slot. Keep the old data if:
+            // - the new data is not from a more recent age
+            // - and the new data does not have at least the same or higher depth
+            // - and the new data is not an exact score
+            (is_same_position && is_same_age && entry_data.depth > depth && kind != EntryType::Exact)
+            // Option 2: the new position is different (either a collision or a vacant entry). Keep the old data if:
+            // - the new data is not from a more recent age
+            // - and the new data does not have at least the same or higher depth
+            || (!is_same_position && is_same_age && entry_data.depth > depth);
+
+        if keep_old {
             return;
         }
 
@@ -163,13 +213,14 @@ impl TranspositionTable {
             cmove,
             depth,
             kind,
-            age: current_table_age,
+            age: current_age,
+            signature: board.position_key as u16,
         };
 
         table_entry.store(board.position_key, new_data);
     }
 
-    pub fn probe(&self, board: &Board, alpha: Eval, beta: Eval, depth: u16) -> Probe {
+    pub fn probe(&self, board: &Board, alpha: Eval, beta: Eval, depth: u8) -> Probe {
         // Try to load data from the table.
         // Loading `None` means, either there is no data or the data has been corrupted.
         // Either way, we just return `NoHit`.
@@ -200,7 +251,8 @@ impl TranspositionTable {
     }
 
     pub fn next_age(&self) {
-        self.current_age.fetch_add(1, Ordering::Relaxed);
+        self.current_age
+            .update(Ordering::Relaxed, Ordering::Relaxed, |age| (age + 1) & 0x3F);
     }
 
     pub fn pv(&self, board: &mut Board, depth: usize, first: Option<ChessMove>) -> PrincipalVariation {
@@ -242,11 +294,10 @@ mod test {
     #[test]
     fn size_of_entry() {
         let entry = Entry::default();
-        let data = Data::default();
+        let data = Data::default().pack();
 
         assert_eq!(std::mem::size_of_val(&data), 8);
         assert_eq!(std::mem::size_of_val(&entry), 16);
-        // assert_eq!(std::mem::align_of_val(&entry), 8);
     }
 
     #[test]
@@ -278,7 +329,7 @@ mod test {
                     &board,
                     Eval::default(),
                     ChessMove::default(),
-                    u16::default(),
+                    u8::default(),
                     EntryType::default(),
                 );
             }
@@ -293,7 +344,8 @@ mod test {
             cmove: ChessMove::default(),
             depth: rand::random(),
             kind: EntryType::Alpha,
-            age: rand::random(),
+            age: rand::random::<u8>() & 0x3F,
+            signature: key as u16,
         };
 
         let entry = Entry::default();
@@ -312,7 +364,8 @@ mod test {
             cmove: ChessMove::default(),
             depth: rand::random(),
             kind: EntryType::Alpha,
-            age: rand::random(),
+            age: rand::random::<u8>() & 0x3F,
+            signature: key1 as u16,
         };
 
         let entry = Entry::default();

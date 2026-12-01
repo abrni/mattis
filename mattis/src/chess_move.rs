@@ -99,6 +99,14 @@ impl ChessMove {
         AlgebraicNotation::write(&mut text, self, board).unwrap();
         MoveDisplayAlgebraic { text }
     }
+
+    pub fn into_inner(self) -> u16 {
+        self.0
+    }
+
+    pub fn from_raw_value(value: u16) -> Self {
+        Self(value)
+    }
 }
 
 pub struct MoveDisplaySmith {

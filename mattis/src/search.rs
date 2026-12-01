@@ -27,7 +27,7 @@ struct ABContext {
 
 #[derive(Debug, PartialEq, Eq, Clone)]
 pub struct SearchStats {
-    pub depth: u16,             // Search depth
+    pub depth: u8,              // Search depth
     pub score: Eval,            // Score in centipawns
     pub nodes: u64,             // Total count of visited nodes
     pub leaves: u64,            // Total count of visited leaf nodes
@@ -53,12 +53,12 @@ impl Default for SearchStats {
 }
 
 struct IterativeDeepening {
-    next_depth: u16,
+    next_depth: u8,
     last_eval: Eval,
 }
 
 impl IterativeDeepening {
-    fn new(expected_eval: Eval, start_depth: u16) -> Self {
+    fn new(expected_eval: Eval, start_depth: u8) -> Self {
         Self {
             next_depth: start_depth,
             last_eval: expected_eval,
@@ -160,7 +160,7 @@ fn mvv_lva(attacker: PieceType, victim: PieceType) -> i32 {
 fn alpha_beta(
     mut alpha: Eval,
     beta: Eval,
-    mut depth: u16,
+    mut depth: u8,
     board: &mut Board,
     ctx: &mut ABContext,
     allow_null_move: bool,

@@ -142,7 +142,7 @@ impl LazySMP {
         let (hard_time, soft_time) = calculate_time_limit(&search_config.go, board.color).unzip();
 
         let time_man = Limits::new()
-            .depth(search_config.go.depth.map(|d| d as u16))
+            .depth(search_config.go.depth.map(|d| u32::min(d, u8::MAX as u32) as u8))
             .nodes(search_config.go.nodes.map(|n| n as u64))
             .hard_time(hard_time)
             .soft_time(soft_time)
@@ -295,7 +295,7 @@ fn search_as_main(
 }
 
 fn search_as_supporter(thread_num: u32, expected_eval: Eval, board: &mut Board, mut ctx: ABContext) {
-    let start_depth = u16::min(thread_num as u16 + 1, ctx.time_man.depth_limit());
+    let start_depth = u8::min(thread_num as u8 + 1, ctx.time_man.depth_limit());
     loop {
         let mut iterative_deepening = IterativeDeepening::new(expected_eval, start_depth);
         while iterative_deepening.next_depth(board, &mut ctx).is_some() {}
