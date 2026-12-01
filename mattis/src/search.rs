@@ -23,6 +23,7 @@ struct ABContext {
     search_killers: SearchKillers,
     search_history: SearchHistory,
     allow_null_pruning: bool,
+    root_best_move: ChessMove,
 }
 
 #[derive(Debug, PartialEq, Eq, Clone)]
@@ -106,8 +107,10 @@ impl IterativeDeepening {
             None
         } else {
             ctx.stats.score = score;
-            ctx.stats.pv = ctx.transposition_table.pv(board, ctx.stats.depth as usize, None);
-            ctx.stats.bestmove = ctx.stats.pv.first().copied().unwrap_or_default();
+            ctx.stats.bestmove = ctx.root_best_move;
+            ctx.stats.pv = ctx
+                .transposition_table
+                .pv(board, ctx.stats.depth as usize, Some(ctx.root_best_move));
             Some(ctx.stats.clone())
         }
     }
@@ -301,6 +304,11 @@ fn alpha_beta(
         } else if score > alpha {
             alpha = score;
             alpha_changed = true;
+
+            // Record the bestmove of the root position, so we don't have to rely on the transposition table to get it.
+            if board.ply == 0 {
+                ctx.root_best_move = m;
+            }
 
             // If we improved alpha with this move, we increase a corresponding score in our history.
             // This helps move ordering by prefering moves that are similar to moves which caused alpha improvements before.
