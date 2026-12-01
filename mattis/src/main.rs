@@ -115,9 +115,10 @@ fn uci_loop() {
         match message {
             GuiMessage::Uci => print_uci_info(),
             GuiMessage::Ucinewgame => {
-                lazysmp.reset_ttable();
                 board = Board::from_fen(FEN_STARTPOS).unwrap();
                 lazysmp.stop_search();
+                lazysmp.wait_until_idle();
+                lazysmp.reset_ttable();
             }
             GuiMessage::Isready => println!("{}", EngineMessage::Readyok),
             GuiMessage::Position { pos, moves } => match setup_position(pos, &moves) {

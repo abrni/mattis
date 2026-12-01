@@ -12,7 +12,7 @@ use mattis_uci as uci;
 
 use std::{
     sync::{
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicUsize, Ordering},
         Arc,
     },
     thread::JoinHandle,
@@ -82,13 +82,16 @@ impl LazySMPSetup {
 
         let ttable = Arc::new(TranspositionTable::new(self.ttable_size_mb));
         let mut bus = Bus::new(1);
-
+        let running_threads = Arc::new(AtomicUsize::new(0));
         // Spawn the main search thread
         let main = {
             let ttable = Arc::clone(&ttable);
             let rx = bus.add_rx();
+            let running_threads = Arc::clone(&running_threads);
 
-            Some(std::thread::spawn(|| search_thread(ThreadKind::Main, ttable, rx)))
+            Some(std::thread::spawn(|| {
+                search_thread(ThreadKind::Main, ttable, rx, running_threads)
+            }))
         };
 
         // Spawn all the supporter threads
@@ -97,8 +100,9 @@ impl LazySMPSetup {
                 let ttable = Arc::clone(&ttable);
                 let thread_kind = ThreadKind::Supporter(i as u32);
                 let rx = bus.add_rx();
+                let running_threads = Arc::clone(&running_threads);
 
-                std::thread::spawn(move || search_thread(thread_kind, ttable, rx))
+                std::thread::spawn(move || search_thread(thread_kind, ttable, rx, running_threads))
             })
             .collect();
 
@@ -108,6 +112,7 @@ impl LazySMPSetup {
             ttable,
             search_stop_flag: None,
             bus,
+            running_threads: Arc::new(AtomicUsize::new(0)),
         }
     }
 }
@@ -118,6 +123,7 @@ pub struct LazySMP {
     ttable: Arc<TranspositionTable>,
     search_stop_flag: Option<Arc<AtomicBool>>,
     bus: Bus<Message>,
+    running_threads: Arc<AtomicUsize>,
 }
 
 impl LazySMP {
@@ -171,6 +177,9 @@ impl LazySMP {
             allow_null_pruning: search_config.allow_null_pruning,
         }));
 
+        // Record all threads as running
+        self.running_threads.store(self.supporters.len() + 1, Ordering::Release);
+
         // Tell each thread to start searching
         self.bus.broadcast(message);
 
@@ -178,9 +187,18 @@ impl LazySMP {
     }
 
     /// Stops the search, if it is running. Otherwise nothing happens.
+    /// Returns immediately. Use `wait_until_idle` to wait until all search threads
+    /// have stopped.
     pub fn stop_search(&mut self) {
         if let Some(stop_flag) = self.search_stop_flag.take() {
             stop_flag.store(true, Ordering::Release)
+        }
+    }
+
+    // Waits until each search thread is idle.
+    pub fn wait_until_idle(&self) {
+        while self.running_threads.load(Ordering::Acquire) > 0 {
+            std::thread::yield_now();
         }
     }
 
@@ -206,6 +224,7 @@ impl LazySMP {
             search_killers: Default::default(),
             search_history: Default::default(),
             allow_null_pruning: config.allow_null_pruning,
+            root_best_move: ChessMove::default(),
         };
 
         let score = alpha_beta(
@@ -234,7 +253,12 @@ impl Drop for LazySMP {
     }
 }
 
-fn search_thread(kind: ThreadKind, ttable: Arc<TranspositionTable>, mut rx: BusReader<Message>) {
+fn search_thread(
+    kind: ThreadKind,
+    ttable: Arc<TranspositionTable>,
+    mut rx: BusReader<Message>,
+    running: Arc<AtomicUsize>,
+) {
     loop {
         match rx.recv().unwrap() {
             Message::Quit => break,
@@ -248,6 +272,7 @@ fn search_thread(kind: ThreadKind, ttable: Arc<TranspositionTable>, mut rx: BusR
                     search_killers: Default::default(),
                     search_history: Default::default(),
                     allow_null_pruning: config.allow_null_pruning,
+                    root_best_move: ChessMove::default(),
                 };
 
                 match kind {
@@ -262,6 +287,8 @@ fn search_thread(kind: ThreadKind, ttable: Arc<TranspositionTable>, mut rx: BusR
                         search_as_supporter(thread_num, config.estimate_eval, &mut board, ctx)
                     }
                 }
+
+                running.fetch_sub(1, Ordering::Release);
             }
         };
     }
