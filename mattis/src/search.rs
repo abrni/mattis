@@ -200,11 +200,13 @@ fn alpha_beta(
     // Probe the transposition table. There a two kinds of hashtable hits:
     // A CutOff-Hit allows us to safely perform a branch cutoff and return early.
     // Otherwise we can still use the table hit for move ordering.
+    // Skip cut-offs at the root node to make sure, at least one node is searched.
     let hashtable_probe = ctx.transposition_table.probe(board, alpha, beta, depth);
     let pv_move = match hashtable_probe {
         Probe::NoHit => None,
         Probe::Pv(cmove) => Some(cmove),
-        Probe::CutOff(score) => return score,
+        Probe::CutOff(score) if board.ply > 0 => return score,
+        Probe::CutOff(_) => ctx.transposition_table.load_move(board.position_key),
     };
 
     // Null move pruning optimization.

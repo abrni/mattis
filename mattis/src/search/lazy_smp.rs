@@ -112,7 +112,7 @@ impl LazySMPSetup {
             ttable,
             search_stop_flag: None,
             bus,
-            running_threads: Arc::new(AtomicUsize::new(0)),
+            running_threads,
         }
     }
 }
@@ -178,7 +178,8 @@ impl LazySMP {
         }));
 
         // Record all threads as running
-        self.running_threads.store(self.supporters.len() + 1, Ordering::Release);
+        self.running_threads
+            .fetch_add(self.supporters.len() + 1, Ordering::Relaxed);
 
         // Tell each thread to start searching
         self.bus.broadcast(message);
