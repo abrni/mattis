@@ -10,6 +10,7 @@ use killers::SearchKillers;
 use mattis_types::{Eval, Piece, PieceType};
 use mattis_uci as uci;
 use mattis_uci::EngineMessage;
+use smallvec::SmallVec;
 use std::sync::Arc;
 
 pub mod history;
@@ -150,7 +151,7 @@ fn score_move(m: ChessMove, pv_move: Option<ChessMove>, ctx: &ABContext, board: 
         800_000
     } else {
         let piece = board.pieces[m.start()].unwrap();
-        ctx.search_history.entry(piece, m.end()) as i32
+        ctx.search_history.entry(piece, m.end())
     }
 }
 
@@ -243,6 +244,7 @@ fn alpha_beta(
     let mut best_move = ChessMove::default(); // Will contain the best move we found during the search.
     let mut legal_moves = 0; // Counts the number of legal moves. Not every generated move is necessarily legal.
     let mut alpha_changed = false; // signals if alpha has changed during the evaluation of each move
+    let mut quiets_tried = SmallVec::<[ChessMove; 64]>::new(); // quiet moves we tried without a cutoff.
 
     while let Some(m) = take_next_move(&mut moves, pv_move, ctx, board) {
         let is_legal_move = board.make_move(m);
@@ -294,12 +296,22 @@ fn alpha_beta(
             // A quiet move, that caused a beta-cutoff is labeled a 'killer-move'.
             // If the same move is encountered at the same ply but in a different position, it will be
             // prefered by move ordering. We use two killer slots, to not forget good moves in some situations.
-            if !m.is_capture() && !m.is_promotion() {
+            if m.is_quiet() {
                 ctx.search_killers.store(board.ply, m);
+
+                // Also apply the history bonus, so we don't miss strong moves there.
+                let piece = board.pieces[m.start()].unwrap();
+                ctx.search_history.update(piece, m.end(), history_bonus(depth));
             }
 
             // Store the move in the hashtable and mark it as a beta-cutoff
             ctx.transposition_table.store(board, beta, m, depth, EntryType::Beta);
+
+            // Apply a penalty to all quiet moves that were searched before the cutoff move.
+            for quietm in quiets_tried {
+                let piece = board.pieces[quietm.start()].unwrap();
+                ctx.search_history.update(piece, quietm.end(), -history_bonus(depth));
+            }
 
             return beta; // fail hard beta-cutoff
         } else if score > alpha {
@@ -314,12 +326,14 @@ fn alpha_beta(
 
             // If we improved alpha with this move, we increase a corresponding score in our history.
             // This helps move ordering by prefering moves that are similar to moves which caused alpha improvements before.
-            // TODO: I am not sure, we are doing this right. I should test not using the history heuristic or using a
-            // different added value.
-            if !m.is_capture() {
+            if m.is_quiet() {
                 let piece = board.pieces[m.start()].unwrap();
-                *ctx.search_history.entry_mut(piece, m.end()) += depth as u64; // TODO: is this better: += depth * depth or 2^depth?
+                ctx.search_history.update(piece, m.end(), history_bonus(depth));
             }
+        }
+
+        if m.is_quiet() {
+            quiets_tried.push(m);
         }
     }
 
@@ -400,6 +414,10 @@ fn quiescence(mut alpha: Eval, beta: Eval, board: &mut Board, ctx: &mut ABContex
     }
 
     alpha
+}
+
+fn history_bonus(depth: u8) -> i32 {
+    i32::min((depth as i32) * (depth as i32), 1_200)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

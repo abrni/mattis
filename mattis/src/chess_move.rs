@@ -70,6 +70,10 @@ impl ChessMove {
         self.0 & 0xF000 == 0x5000
     }
 
+    pub fn is_quiet(self) -> bool {
+        !self.is_capture() && !self.is_promotion()
+    }
+
     pub fn start(self) -> Square {
         // Safety: The first 6 bits of the move data always contain a valid square.
         unsafe { Square::unchecked_transmute_from((self.0 & 0x3F) as u8) }
