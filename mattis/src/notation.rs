@@ -62,15 +62,18 @@ impl AlgebraicNotation {
         let mut movelist = MoveList::new();
         board.generate_all_moves(&mut movelist);
 
-        let mut ambiguities = movelist
-            .iter()
-            .filter(|m| **m != cmove && board.pieces[m.start()].unwrap() == moving_piece && m.end() == cmove.end());
+        let mut ambiguities = movelist.iter().filter(|m| {
+            **m != cmove && board.pieces[m.start()].unwrap() == moving_piece && m.end() == cmove.end()
+        });
 
         if moving_piece.piece_type() != PieceType::Pawn {
             write!(w, "{}", moving_piece.to_char().to_uppercase())?;
 
             if ambiguities.clone().count() != 0 {
-                if ambiguities.clone().all(|m| m.start().file() != cmove.start().file()) {
+                if ambiguities
+                    .clone()
+                    .all(|m| m.start().file() != cmove.start().file())
+                {
                     write!(w, "{}", cmove.start().file())?;
                 } else if ambiguities.all(|m| m.start().rank() != cmove.start().rank()) {
                     write!(w, "{}", cmove.start().rank())?;

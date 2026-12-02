@@ -62,24 +62,14 @@ fn main() {
     match command {
         Command::Uci => uci_loop(),
         Command::Perft { file, skip } => perft_full(file.as_deref(), skip),
-        Command::Search {
-            startpos,
-            no_null_pruning,
-        } => single_search(&startpos, !no_null_pruning),
+        Command::Search { startpos, no_null_pruning } => single_search(&startpos, !no_null_pruning),
     }
 }
 
 fn single_search(pos: &str, null_pruning: bool) {
-    let go = uci::Go {
-        depth: Some(13),
-        ..Default::default()
-    };
+    let go = uci::Go { depth: Some(13), ..Default::default() };
 
-    let search_config = SearchConfig {
-        report_mode: ReportMode::Full,
-        allow_null_pruning: null_pruning,
-        go,
-    };
+    let search_config = SearchConfig { report_mode: ReportMode::Full, allow_null_pruning: null_pruning, go };
     let config = search_config;
 
     let mut lazysmp = LazySMPSetup::default().create();
@@ -128,11 +118,7 @@ fn uci_loop() {
                 Err(e) => eprintln!("invalid position: {e}"),
             },
             GuiMessage::Go(go) => {
-                let config = SearchConfig {
-                    report_mode: ReportMode::Uci,
-                    allow_null_pruning: true,
-                    go,
-                };
+                let config = SearchConfig { report_mode: ReportMode::Uci, allow_null_pruning: true, go };
 
                 if lazysmp.start_search(board.clone(), config).is_err() {
                     eprintln!("Already searching");

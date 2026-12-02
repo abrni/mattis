@@ -127,11 +127,7 @@ impl TranspositionTable {
         data.resize_with(capacity, Default::default);
         let data = data.into_boxed_slice();
 
-        Self {
-            data,
-            shift,
-            current_age: AtomicU8::new(0),
-        }
+        Self { data, shift, current_age: AtomicU8::new(0) }
     }
 
     #[allow(clippy::len_without_is_empty)]

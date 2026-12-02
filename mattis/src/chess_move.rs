@@ -316,7 +316,11 @@ mod tests {
 
     #[test]
     fn m16_capture() {
-        let m = ChessMove::build().start(Square::A1).end(Square::A2).capture().finish();
+        let m = ChessMove::build()
+            .start(Square::A1)
+            .end(Square::A2)
+            .capture()
+            .finish();
 
         assert_eq!(m.start(), Square::A1);
         assert_eq!(m.end(), Square::A2);

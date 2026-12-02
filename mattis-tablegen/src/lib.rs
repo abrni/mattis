@@ -283,25 +283,25 @@ pub fn bishop_move_patterns() -> [BitBoard; 64] {
         let file = square.file();
 
         if let Some((r, f)) = rank.up().zip(file.up()) {
-            for (r, f) in std::iter::zip(Rank::range_inclusive(r, Rank::R8), File::range_inclusive(f, File::H)) {
+            for (r, f) in
+                std::iter::zip(Rank::range_inclusive(r, Rank::R8), File::range_inclusive(f, File::H))
+            {
                 result.set(Square::from_file_rank(f, r));
             }
         }
 
         if let Some((r, f)) = rank.up().zip(file.down()) {
-            for (r, f) in std::iter::zip(
-                Rank::range_inclusive(r, Rank::R8),
-                File::range_inclusive(File::A, f).rev(),
-            ) {
+            for (r, f) in
+                std::iter::zip(Rank::range_inclusive(r, Rank::R8), File::range_inclusive(File::A, f).rev())
+            {
                 result.set(Square::from_file_rank(f, r));
             }
         }
 
         if let Some((r, f)) = rank.down().zip(file.up()) {
-            for (r, f) in std::iter::zip(
-                Rank::range_inclusive(Rank::R1, r).rev(),
-                File::range_inclusive(f, File::H),
-            ) {
+            for (r, f) in
+                std::iter::zip(Rank::range_inclusive(Rank::R1, r).rev(), File::range_inclusive(f, File::H))
+            {
                 result.set(Square::from_file_rank(f, r));
             }
         }

@@ -59,10 +59,7 @@ pub struct LazySMPSetup {
 
 impl Default for LazySMPSetup {
     fn default() -> Self {
-        Self {
-            thread_count: 12,
-            ttable_size_mb: 256,
-        }
+        Self { thread_count: 12, ttable_size_mb: 256 }
     }
 }
 
@@ -89,9 +86,7 @@ impl LazySMPSetup {
             let rx = bus.add_rx();
             let running_threads = Arc::clone(&running_threads);
 
-            Some(std::thread::spawn(|| {
-                search_thread(ThreadKind::Main, ttable, rx, running_threads)
-            }))
+            Some(std::thread::spawn(|| search_thread(ThreadKind::Main, ttable, rx, running_threads)))
         };
 
         // Spawn all the supporter threads
@@ -106,14 +101,7 @@ impl LazySMPSetup {
             })
             .collect();
 
-        LazySMP {
-            main,
-            supporters,
-            ttable,
-            search_stop_flag: None,
-            bus,
-            running_threads,
-        }
+        LazySMP { main, supporters, ttable, search_stop_flag: None, bus, running_threads }
     }
 }
 
@@ -134,7 +122,11 @@ impl LazySMP {
     /// Starts a new search.
     ///
     /// Fails, if a search is already running
-    pub fn start_search(&mut self, mut board: Board, search_config: SearchConfig) -> Result<(), AlreadyRunning> {
+    pub fn start_search(
+        &mut self,
+        mut board: Board,
+        search_config: SearchConfig,
+    ) -> Result<(), AlreadyRunning> {
         if self.is_search_running() {
             return Err(AlreadyRunning);
         }
@@ -228,15 +220,7 @@ impl LazySMP {
             root_best_move: ChessMove::default(),
         };
 
-        let score = alpha_beta(
-            -Eval::MAX,
-            Eval::MAX,
-            1,
-            board,
-            &mut ctx,
-            config.allow_null_pruning,
-            false,
-        );
+        let score = alpha_beta(-Eval::MAX, Eval::MAX, 1, board, &mut ctx, config.allow_null_pruning, false);
 
         (score, self.ttable.load_move(board.position_key), ctx)
     }

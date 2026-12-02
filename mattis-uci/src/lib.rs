@@ -107,7 +107,11 @@ fn parse_position(text: &str) -> Result<(Position, Vec<String>), ParseError> {
         "startpos" => Position::Startpos,
         "fen" => {
             let split_moves = rest.split_once("moves");
-            let fen = if let Some((fen, _)) = split_moves { fen } else { rest };
+            let fen = if let Some((fen, _)) = split_moves {
+                fen
+            } else {
+                rest
+            };
             Position::Fen(fen.trim().to_owned())
         }
         _ => return Err(ParseError::PositionInvalid),
@@ -266,7 +270,11 @@ impl Display for Score {
 
 impl Display for Info {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        fn write_field<T: Display>(f: &mut std::fmt::Formatter<'_>, name: &str, value: Option<T>) -> std::fmt::Result {
+        fn write_field<T: Display>(
+            f: &mut std::fmt::Formatter<'_>,
+            name: &str,
+            value: Option<T>,
+        ) -> std::fmt::Result {
             if let Some(v) = value {
                 write!(f, " {name} {v}")?;
             }

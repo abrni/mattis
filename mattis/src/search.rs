@@ -61,10 +61,7 @@ struct IterativeDeepening {
 
 impl IterativeDeepening {
     fn new(expected_eval: Eval, start_depth: u8) -> Self {
-        Self {
-            next_depth: start_depth,
-            last_eval: expected_eval,
-        }
+        Self { next_depth: start_depth, last_eval: expected_eval }
     }
 
     fn next_depth(&mut self, board: &mut Board, ctx: &mut ABContext) -> Option<SearchStats> {
@@ -91,7 +88,11 @@ impl IterativeDeepening {
 
             if score <= alpha {
                 loop_count += 1;
-                alpha = alpha.inner().checked_sub(inc).map(Into::into).unwrap_or(-Eval::MAX);
+                alpha = alpha
+                    .inner()
+                    .checked_sub(inc)
+                    .map(Into::into)
+                    .unwrap_or(-Eval::MAX);
             } else if score >= beta {
                 loop_count += 1;
                 beta = beta.inner().checked_add(inc).map(Into::into).unwrap_or(Eval::MAX);
@@ -109,9 +110,9 @@ impl IterativeDeepening {
         } else {
             ctx.stats.score = score;
             ctx.stats.bestmove = ctx.root_best_move;
-            ctx.stats.pv = ctx
-                .transposition_table
-                .pv(board, ctx.stats.depth as usize, Some(ctx.root_best_move));
+            ctx.stats.pv =
+                ctx.transposition_table
+                    .pv(board, ctx.stats.depth as usize, Some(ctx.root_best_move));
             Some(ctx.stats.clone())
         }
     }
@@ -259,15 +260,8 @@ fn alpha_beta(
         let score = if !alpha_changed {
             -alpha_beta(-beta, -alpha, depth - 1, board, ctx, ctx.allow_null_pruning, is_pv)
         } else {
-            let est = -alpha_beta(
-                -alpha - 1_i16,
-                -alpha,
-                depth - 1,
-                board,
-                ctx,
-                ctx.allow_null_pruning,
-                false,
-            );
+            let est =
+                -alpha_beta(-alpha - 1_i16, -alpha, depth - 1, board, ctx, ctx.allow_null_pruning, false);
             if est > alpha {
                 -alpha_beta(-beta, -alpha, depth - 1, board, ctx, ctx.allow_null_pruning, true)
             } else {
@@ -305,12 +299,14 @@ fn alpha_beta(
             }
 
             // Store the move in the hashtable and mark it as a beta-cutoff
-            ctx.transposition_table.store(board, beta, m, depth, EntryType::Beta);
+            ctx.transposition_table
+                .store(board, beta, m, depth, EntryType::Beta);
 
             // Apply a penalty to all quiet moves that were searched before the cutoff move.
             for quietm in quiets_tried {
                 let piece = board.pieces[quietm.start()].unwrap();
-                ctx.search_history.update(piece, quietm.end(), -history_bonus(depth));
+                ctx.search_history
+                    .update(piece, quietm.end(), -history_bonus(depth));
             }
 
             return beta; // fail hard beta-cutoff
@@ -432,7 +428,11 @@ fn report_after_depth(mode: ReportMode, stats: SearchStats, ctx: &ABContext) {
             let info = EngineMessage::Info(uci::Info {
                 depth: Some(stats.depth as u32),
                 nodes: Some(stats.nodes as u32),
-                pv: stats.pv.into_iter().map(|m| format!("{}", m.display_smith())).collect(),
+                pv: stats
+                    .pv
+                    .into_iter()
+                    .map(|m| format!("{}", m.display_smith()))
+                    .collect(),
                 // FIXME: Mate score can be off by 1 at low depths,
                 // because the score comes straight from the hashtable which stored the entry one move ago.
                 score: Some(uci::Score(stats.score)),
@@ -444,11 +444,7 @@ fn report_after_depth(mode: ReportMode, stats: SearchStats, ctx: &ABContext) {
         }
         ReportMode::Full => {
             println!("Intermediate (depth {}):", stats.depth);
-            println!(
-                " - bestmove: {}, score: {}, ",
-                stats.bestmove.display_smith(),
-                uci::Score(stats.score)
-            );
+            println!(" - bestmove: {}, score: {}, ", stats.bestmove.display_smith(), uci::Score(stats.score));
             println!(
                 " - leaves: {}, nodes: {}, ratio: {:0.02}",
                 stats.leaves,
@@ -484,11 +480,7 @@ fn report_after_search(mode: ReportMode, stats: SearchStats) {
         }
         ReportMode::Full => {
             println!("Final (depth {}):", stats.depth);
-            println!(
-                " - bestmove: {}, score: {}, ",
-                stats.bestmove.display_smith(),
-                uci::Score(stats.score)
-            );
+            println!(" - bestmove: {}, score: {}, ", stats.bestmove.display_smith(), uci::Score(stats.score));
             println!(
                 " - leaves: {}, nodes: {}, ratio: {:0.02}",
                 stats.leaves,

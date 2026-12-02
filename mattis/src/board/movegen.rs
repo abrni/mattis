@@ -42,7 +42,9 @@ impl Board {
     }
 
     fn generate_white_pawn_pushes(&self, list: &mut MoveList) {
-        let target_squares_single = self.bitboards[Piece::WhitePawn].shifted_north().without(self.bb_all);
+        let target_squares_single = self.bitboards[Piece::WhitePawn]
+            .shifted_north()
+            .without(self.bb_all);
 
         let target_squares_double = target_squares_single
             .shifted_north()
@@ -64,12 +66,20 @@ impl Board {
         for end in target_squares_double.iter_bit_indices() {
             // Safety: Always a valid square.
             let start = unsafe { end.add_unchecked(-16) };
-            list.push(ChessMove::build().start(start).end(end).double_pawn_push().finish());
+            list.push(
+                ChessMove::build()
+                    .start(start)
+                    .end(end)
+                    .double_pawn_push()
+                    .finish(),
+            );
         }
     }
 
     fn generate_black_pawn_pushes(&self, list: &mut MoveList) {
-        let target_squares_single = self.bitboards[Piece::BlackPawn].shifted_south().without(self.bb_all);
+        let target_squares_single = self.bitboards[Piece::BlackPawn]
+            .shifted_south()
+            .without(self.bb_all);
 
         let target_squares_double = target_squares_single
             .shifted_south()
@@ -91,7 +101,13 @@ impl Board {
         for end in target_squares_double.iter_bit_indices() {
             // Safety: Always a valid square.
             let start = unsafe { end.add_unchecked(16) };
-            list.push(ChessMove::build().start(start).end(end).double_pawn_push().finish());
+            list.push(
+                ChessMove::build()
+                    .start(start)
+                    .end(end)
+                    .double_pawn_push()
+                    .finish(),
+            );
         }
     }
 
@@ -189,11 +205,23 @@ impl Board {
         };
 
         if let Some(start) = attacker_west.intersection(self.bitboards[attacker]).pop() {
-            list.push(ChessMove::build().start(start).end(en_pas_sq).en_passant().finish());
+            list.push(
+                ChessMove::build()
+                    .start(start)
+                    .end(en_pas_sq)
+                    .en_passant()
+                    .finish(),
+            );
         }
 
         if let Some(start) = attacker_east.intersection(self.bitboards[attacker]).pop() {
-            list.push(ChessMove::build().start(start).end(en_pas_sq).en_passant().finish());
+            list.push(
+                ChessMove::build()
+                    .start(start)
+                    .end(en_pas_sq)
+                    .en_passant()
+                    .finish(),
+            );
         }
     }
 
@@ -431,7 +459,8 @@ static ROOK_ATTACK_TABLE: Vec<Vec<BitBoard>> = {
                 }
             }
 
-            let key = blockers.to_u64().wrapping_mul(ROOK_MAGICS[square]) >> (64 - ROOK_MAGIC_BIT_COUNT[square]);
+            let key =
+                blockers.to_u64().wrapping_mul(ROOK_MAGICS[square]) >> (64 - ROOK_MAGIC_BIT_COUNT[square]);
             square_entry[key as usize] = attack;
         }
     }
@@ -456,7 +485,9 @@ static BISHOP_ATTACK_TABLE: Vec<Vec<BitBoard>> = {
             let mut attack = BitBoard::EMPTY;
 
             if let Some((r, f)) = rank.up().zip(file.up()) {
-                for (r, f) in std::iter::zip(Rank::range_inclusive(r, Rank::R8), File::range_inclusive(f, File::H)) {
+                for (r, f) in
+                    std::iter::zip(Rank::range_inclusive(r, Rank::R8), File::range_inclusive(f, File::H))
+                {
                     attack.set(Square::from_file_rank(f, r));
                     if blockers.get(Square::from_file_rank(f, r)) {
                         break;
@@ -500,7 +531,8 @@ static BISHOP_ATTACK_TABLE: Vec<Vec<BitBoard>> = {
                 }
             }
 
-            let key = blockers.to_u64().wrapping_mul(BISHOP_MAGICS[square]) >> (64 - BISHOP_MAGIC_BIT_COUNT[square]);
+            let key = blockers.to_u64().wrapping_mul(BISHOP_MAGICS[square])
+                >> (64 - BISHOP_MAGIC_BIT_COUNT[square]);
             square_entry[key as usize] = attack;
         }
     }

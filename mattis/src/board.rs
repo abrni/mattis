@@ -6,8 +6,8 @@ use crate::{
     chess_move::ChessMove,
     notation::Notation,
     tables::{
-        KING_MOVE_PATTERNS, KNIGHT_MOVE_PATTERNS, ZOBRIST_CASTLE_KEYS, ZOBRIST_COLOR_KEY, ZOBRIST_EN_PASSANT_KEYS,
-        ZOBRIST_PIECE_KEYS,
+        KING_MOVE_PATTERNS, KNIGHT_MOVE_PATTERNS, ZOBRIST_CASTLE_KEYS, ZOBRIST_COLOR_KEY,
+        ZOBRIST_EN_PASSANT_KEYS, ZOBRIST_PIECE_KEYS,
     },
 };
 use mattis_bitboard::BitBoard;
@@ -57,15 +57,15 @@ pub struct Board {
     pub ply: usize,        // the number of halfmoves since the start of the game (currently unused)
     pub position_key: u64, // the current zobrist position key
 
-    pub king_square: [Square; 2],        // the position of the white and black kings
-    pub bitboards: [BitBoard; 12],       // bitboards for each piece type
+    pub king_square: [Square; 2],  // the position of the white and black kings
+    pub bitboards: [BitBoard; 12], // bitboards for each piece type
     pub bb_all_per_color: [BitBoard; 2], // bitboards of all pieces per color
-    pub bb_all: BitBoard,                // bitboard of all pieces on the board
-    pub count_pieces: [usize; 12],       // counts the number of pieces on the board fore each piece type
-    pub count_big_pieces: [usize; 2],    // counts the number of big pieces for both sides (everything exept pawns)
-    pub count_major_pieces: [usize; 2],  // counts the number of major pieces for both sides (rooks, queens, king)
-    pub count_minor_pieces: [usize; 2],  // counts the number of minor pieces for both sides (bishops, knights)
-    pub material: [i16; 2],              // the material in centipawns for both sides
+    pub bb_all: BitBoard,          // bitboard of all pieces on the board
+    pub count_pieces: [usize; 12], // counts the number of pieces on the board fore each piece type
+    pub count_big_pieces: [usize; 2], // counts the number of big pieces for both sides (everything exept pawns)
+    pub count_major_pieces: [usize; 2], // counts the number of major pieces for both sides (rooks, queens, king)
+    pub count_minor_pieces: [usize; 2], // counts the number of minor pieces for both sides (bishops, knights)
+    pub material: [i16; 2],             // the material in centipawns for both sides
 
     pub history: Vec<HistoryEntry>, // stores the board history
 }
@@ -144,7 +144,8 @@ impl Board {
                 if let Some(d) = c.to_digit(10) {
                     file_num += d;
                 } else if let Some(piece) = Piece::from_char(c) {
-                    let file = File::try_from_primitive(file_num as u8).map_err(|_| FenError::WrongFileCount)?;
+                    let file =
+                        File::try_from_primitive(file_num as u8).map_err(|_| FenError::WrongFileCount)?;
                     let rank = Rank::try_from_primitive((7 - rank_num) as u8).unwrap();
                     let square = Square::from_file_rank(file, rank);
                     board.pieces[square] = Some(piece);

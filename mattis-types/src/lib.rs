@@ -355,7 +355,9 @@ impl_array_indexing!(Color, 2);
 impl_array_indexing!(Color, 3);
 impl_iterators!(Color, ColorIter, u8);
 
-#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Clone, Copy, TryFromPrimitive, IntoPrimitive, UnsafeFromPrimitive)]
+#[derive(
+    Debug, PartialEq, Eq, PartialOrd, Ord, Clone, Copy, TryFromPrimitive, IntoPrimitive, UnsafeFromPrimitive,
+)]
 #[repr(u8)]
 pub enum File {
     A,
@@ -443,7 +445,17 @@ impl_array_indexing!(File, 8);
 impl_iterators!(File, FileIter, u8);
 
 #[derive(
-    Debug, PartialEq, Eq, PartialOrd, Ord, Clone, Copy, TryFromPrimitive, IntoPrimitive, UnsafeFromPrimitive, Hash,
+    Debug,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Clone,
+    Copy,
+    TryFromPrimitive,
+    IntoPrimitive,
+    UnsafeFromPrimitive,
+    Hash,
 )]
 #[repr(u8)]
 pub enum Rank {

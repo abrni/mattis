@@ -68,8 +68,9 @@ impl Board {
 
         // update castling permitions and update hash accordingly
         self.position_key ^= ZOBRIST_CASTLE_KEYS[self.castle_perms.as_u8() as usize];
-        let castle_perms =
-            self.castle_perms.as_u8() & CASTLE_PERM_MODIFIERS[start_square] & CASTLE_PERM_MODIFIERS[end_square];
+        let castle_perms = self.castle_perms.as_u8()
+            & CASTLE_PERM_MODIFIERS[start_square]
+            & CASTLE_PERM_MODIFIERS[end_square];
         self.castle_perms = CastlePerms::from_u8(castle_perms);
         self.position_key ^= ZOBRIST_CASTLE_KEYS[self.castle_perms.as_u8() as usize];
 
