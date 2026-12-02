@@ -11,7 +11,7 @@ use mattis_types::{Eval, Piece, PieceType};
 use mattis_uci as uci;
 use mattis_uci::EngineMessage;
 use smallvec::SmallVec;
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 
 pub mod history;
 pub mod killers;
@@ -269,7 +269,13 @@ fn alpha_beta(
             // - the move is quiet
             // - we were not in check and didn't give check.
             let use_lmr = legal_moves > 3 && depth >= 3 && m.is_quiet() && !in_check && !move_gave_check;
-            let reduction = if use_lmr { 1 } else { 0 }; // TODO: for now fixed to 1. Experiment later!
+            let reduction = if use_lmr {
+                LMR_TABLE[(depth as usize).min(63)][legal_moves.min(63)]
+                    .saturating_sub(is_pv as u8)
+                    .min(depth - 2)
+            } else {
+                0
+            };
             let next_depth = depth - 1 - reduction;
 
             // Try a null window search with LMR first.
@@ -277,7 +283,7 @@ fn alpha_beta(
                 -alpha_beta(-alpha - 1i16, -alpha, next_depth, board, ctx, ctx.allow_null_pruning, false);
 
             // If that did fail high, we need to try again with the full depth.
-            if estimate > alpha && use_lmr {
+            if estimate > alpha && reduction > 0 {
                 estimate =
                     -alpha_beta(-alpha - 1i16, -alpha, depth - 1, board, ctx, ctx.allow_null_pruning, false);
             }
@@ -376,6 +382,19 @@ fn alpha_beta(
 
     alpha
 }
+
+#[allow(clippy::needless_range_loop)]
+static LMR_TABLE: LazyLock<[[u8; 64]; 64]> = LazyLock::new(|| {
+    let mut table = [[0; 64]; 64];
+
+    for depth in 1..64 {
+        for move_num in 1..64 {
+            table[depth][move_num] = (0.75 + (depth as f64).ln() * (move_num as f64).ln() / 2.25) as u8;
+        }
+    }
+
+    table
+});
 
 fn quiescence(mut alpha: Eval, beta: Eval, board: &mut Board, ctx: &mut ABContext) -> Eval {
     if board.is_repetition() || board.fifty_move >= 100 {
