@@ -195,7 +195,8 @@ fn alpha_beta(
     // properly evaluate, whether we are able to get out of check or not.
     // Even though we handle being in check in the quiescence search, this still
     // seems to yield positive results.
-    if board.in_check() {
+    let in_check = board.in_check();
+    if in_check {
         depth += 1;
     }
 
@@ -256,17 +257,32 @@ fn alpha_beta(
         }
 
         legal_moves += 1;
+        let move_gave_check = board.in_check();
 
         let score = if legal_moves == 1 {
             // First legal move always uses the full search.
             -alpha_beta(-beta, -alpha, depth - 1, board, ctx, ctx.allow_null_pruning, is_pv)
         } else {
-            // After that we try a null window first.
-            let estimate =
-                -alpha_beta(-alpha - 1i16, -alpha, depth - 1, board, ctx, ctx.allow_null_pruning, false);
+            // Late move reduction. Only use it if:
+            // - we already tried the most promising moves
+            // - we have enough depth left
+            // - the move is quiet
+            // - we were not in check and didn't give check.
+            let use_lmr = legal_moves > 3 && depth >= 3 && m.is_quiet() && !in_check && !move_gave_check;
+            let reduction = if use_lmr { 1 } else { 0 }; // TODO: for now fixed to 1. Experiment later!
+            let next_depth = depth - 1 - reduction;
 
-            // If we are inside (alpha, beta), we need the more accurate full search (which can only happen in pv nodes).
-            // Otherwise we can keep the null window result.
+            // Try a null window search with LMR first.
+            let mut estimate =
+                -alpha_beta(-alpha - 1i16, -alpha, next_depth, board, ctx, ctx.allow_null_pruning, false);
+
+            // If that did fail high, we need to try again with the full depth.
+            if estimate > alpha && use_lmr {
+                estimate =
+                    -alpha_beta(-alpha - 1i16, -alpha, depth - 1, board, ctx, ctx.allow_null_pruning, false);
+            }
+
+            // If it still failed high with the null window, we need to use the full search window.
             if estimate <= alpha || estimate >= beta {
                 estimate
             } else {
