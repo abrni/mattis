@@ -1,3 +1,5 @@
+use std::sync::LazyLock;
+
 use super::Board;
 use crate::{
     chess_move::{ChessMove, ChessMoveBuilder},
@@ -6,7 +8,6 @@ use crate::{
         RANK_BITBOARDS, ROOK_MAGICS, ROOK_MAGIC_BIT_COUNT, ROOK_MAGIC_MASKS,
     },
 };
-use ctor::ctor;
 use mattis_bitboard::BitBoard;
 use mattis_types::{CastlePerm, Color, File, Piece, PieceType, Rank, Square, TryFromPrimitive};
 
@@ -407,8 +408,7 @@ pub fn magic_rook_moves(square: Square, blockers: BitBoard) -> BitBoard {
     unsafe { *table_row.get_unchecked(key as usize) }
 }
 
-#[ctor]
-static ROOK_ATTACK_TABLE: Vec<Vec<BitBoard>> = {
+static ROOK_ATTACK_TABLE: LazyLock<Vec<Vec<BitBoard>>> = LazyLock::new(|| {
     let mut table = vec![vec![]; 64];
 
     for (square, square_entry) in table.iter_mut().enumerate() {
@@ -466,10 +466,9 @@ static ROOK_ATTACK_TABLE: Vec<Vec<BitBoard>> = {
     }
 
     table
-};
+});
 
-#[ctor]
-static BISHOP_ATTACK_TABLE: Vec<Vec<BitBoard>> = {
+static BISHOP_ATTACK_TABLE: LazyLock<Vec<Vec<BitBoard>>> = LazyLock::new(|| {
     let mut table = vec![vec![]; 64];
 
     for (square, square_entry) in table.iter_mut().enumerate() {
@@ -538,7 +537,7 @@ static BISHOP_ATTACK_TABLE: Vec<Vec<BitBoard>> = {
     }
 
     table
-};
+});
 
 // ---------------------------------------------------------------------------------------------------------------------
 // ---------------------------------------------------------------------------------------------------------------------

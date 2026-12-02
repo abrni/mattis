@@ -55,7 +55,7 @@ impl Data {
             cmove: ChessMove::from_raw_value((packed >> 16) as u16),
             depth: (packed >> 32) as u8,
             // Safety: The packed value can only be created from valid Data
-            kind: unsafe { std::mem::transmute(((packed >> 40) & 0x3) as u8) },
+            kind: unsafe { std::mem::transmute::<u8, EntryType>(((packed >> 40) & 0x3) as u8) },
             age: (packed >> 42) as u8 & 0x3F,
             signature: (packed >> 48) as u16,
         }

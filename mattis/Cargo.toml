@@ -10,18 +10,17 @@ harness = false
 
 [dependencies]
 smallvec = "1.13.1"
-thiserror = "1.0.57"
+thiserror = "2.0.21"
 mattis-types = { path = "../mattis-types" }
 mattis-bitboard = { path = "../mattis-bitboard" }
 mattis-uci = { path = "../mattis-uci" }
-ctor = "0.2.7"
 clap = { version = "4.5.20", features = ["derive"] }
-parking_lot = "0.12.3"
+parking_lot = "0.13.0"
 bus = "2.4.1"
 
 [dev-dependencies]
-criterion = { version = "0.5.1", features = ["html_reports"] }
-rand = "0.8.5"
+criterion = { version = "0.8.2", features = ["html_reports"] }
+rand = "0.10.4"
 
 [build-dependencies]
 mattis-tablegen = { path = "../mattis-tablegen" }

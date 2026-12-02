@@ -9,6 +9,7 @@ use std::{
 };
 
 pub use num_enum::{IntoPrimitive, TryFromPrimitive, UnsafeFromPrimitive};
+use rand::RngExt;
 
 macro_rules! impl_to_usize {
     ($type:ty, $repr:ty) => {
@@ -889,9 +890,9 @@ impl From<i16> for Eval {
     }
 }
 
-impl rand::distributions::Distribution<Eval> for rand::distributions::Standard {
+impl rand::distr::Distribution<Eval> for rand::distr::StandardUniform {
     fn sample<R: rand::prelude::Rng + ?Sized>(&self, rng: &mut R) -> Eval {
-        Eval::from(rng.gen::<i16>())
+        Eval::from(rng.random::<i16>())
     }
 }
 

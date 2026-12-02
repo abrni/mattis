@@ -1,29 +1,29 @@
 use mattis_bitboard::BitBoard;
 use mattis_types::{CastlePerms, File, Rank, Square, TryFromPrimitive};
-use rand::Rng;
+use rand::RngExt;
 use std::ops::BitAnd;
 
 pub fn zobrist_piece_keys() -> [[u64; 12]; 64] {
-    let mut rng = rand::thread_rng();
+    let mut rng = rand::rng();
     let mut keys = [[0; 12]; 64];
-    keys.iter_mut().for_each(|l| *l = rng.gen());
+    keys.iter_mut().for_each(|l| *l = rng.random());
     keys
 }
 
 pub fn zobrist_color_key() -> u64 {
-    rand::thread_rng().gen()
+    rand::random()
 }
 
 pub fn zobrist_castle_keys() -> [u64; 16] {
-    let mut keys: [u64; 16] = rand::thread_rng().gen();
+    let mut keys: [u64; 16] = rand::random();
     keys[CastlePerms::NONE.as_u8() as usize] = 0;
     keys
 }
 
 pub fn zobrist_en_passant_keys() -> [u64; 64] {
-    let mut rng = rand::thread_rng();
+    let mut rng = rand::rng();
     let mut keys = [0; 64];
-    keys.iter_mut().for_each(|k| *k = rng.gen());
+    keys.iter_mut().for_each(|k| *k = rng.random());
     keys
 }
 
@@ -589,8 +589,8 @@ fn batt(square: Square, block: BitBoard) -> BitBoard {
 }
 
 fn rand_u64_fewbits() -> u64 {
-    let mut rng = rand::thread_rng();
-    rng.gen::<u64>() & rng.gen::<u64>() & rng.gen::<u64>()
+    let mut rng = rand::rng();
+    rng.random::<u64>() & rng.random::<u64>() & rng.random::<u64>()
 }
 
 fn transform(b: BitBoard, magic: u64, bits: u32) -> u32 {

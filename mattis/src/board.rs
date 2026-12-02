@@ -397,14 +397,9 @@ impl Board {
             Color::White => Piece::WhiteKing,
         };
 
-        if !KING_MOVE_PATTERNS[square]
+        !KING_MOVE_PATTERNS[square]
             .intersection(self.bitboards[king_piece])
             .is_empty()
-        {
-            return true;
-        }
-
-        false
     }
 
     pub fn check_board_integrity(&self) {

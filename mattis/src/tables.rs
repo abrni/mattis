@@ -3,7 +3,7 @@
 use mattis_bitboard::BitBoard;
 
 pub const ZOBRIST_PIECE_KEYS:      [[u64; 12]; 64] = unsafe { std::mem::transmute(*include_bytes!("../../target/generated_tables/zobrist_piece_keys")) };
-pub const ZOBRIST_COLOR_KEY:       u64             = unsafe { std::mem::transmute(*include_bytes!("../../target/generated_tables/zobrist_color_key")) };
+pub const ZOBRIST_COLOR_KEY:       u64             =  u64::from_ne_bytes(*include_bytes!("../../target/generated_tables/zobrist_color_key")) ;
 pub const ZOBRIST_CASTLE_KEYS:     [u64; 16]       = unsafe { std::mem::transmute(*include_bytes!("../../target/generated_tables/zobrist_castle_keys")) };
 pub const ZOBRIST_EN_PASSANT_KEYS: [u64; 64]       = unsafe { std::mem::transmute(*include_bytes!("../../target/generated_tables/zobrist_en_passant_keys")) };
 pub const BORDER:                   BitBoard       = unsafe { std::mem::transmute(*include_bytes!("../../target/generated_tables/border")) };
