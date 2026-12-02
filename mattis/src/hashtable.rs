@@ -264,6 +264,11 @@ impl TranspositionTable {
         }
 
         while pv.len() < depth {
+            // Stop, when a drawn position is reached.
+            if !pv.is_empty() && (board.is_repetition() || board.fifty_move >= 100) {
+                break;
+            }
+
             let Some(data) = self.load(board.position_key) else { break };
 
             if data.kind != EntryType::Exact || data.cmove.is_nomove() || !board.make_move(data.cmove) {
