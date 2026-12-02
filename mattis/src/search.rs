@@ -257,15 +257,20 @@ fn alpha_beta(
 
         legal_moves += 1;
 
-        let score = if !alpha_changed {
+        let score = if legal_moves == 1 {
+            // First legal move always uses the full search.
             -alpha_beta(-beta, -alpha, depth - 1, board, ctx, ctx.allow_null_pruning, is_pv)
         } else {
-            let est =
-                -alpha_beta(-alpha - 1_i16, -alpha, depth - 1, board, ctx, ctx.allow_null_pruning, false);
-            if est > alpha {
-                -alpha_beta(-beta, -alpha, depth - 1, board, ctx, ctx.allow_null_pruning, true)
+            // After that we try a null window first.
+            let estimate =
+                -alpha_beta(-alpha - 1i16, -alpha, depth - 1, board, ctx, ctx.allow_null_pruning, false);
+
+            // If we are inside (alpha, beta), we need the more accurate full search (which can only happen in pv nodes).
+            // Otherwise we can keep the null window result.
+            if estimate <= alpha || estimate >= beta {
+                estimate
             } else {
-                -Eval::MAX
+                -alpha_beta(-beta, -alpha, depth - 1, board, ctx, ctx.allow_null_pruning, true)
             }
         };
 
