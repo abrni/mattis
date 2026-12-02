@@ -151,6 +151,11 @@ impl PieceType {
             Self::King => 'k',
         }
     }
+
+    #[must_use]
+    pub fn with_color(self, color: Color) -> Piece {
+        Piece::new(self, color)
+    }
 }
 
 impl_to_usize!(PieceType, u8);
