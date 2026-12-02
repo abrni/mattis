@@ -1,4 +1,5 @@
 #![cfg_attr(rustfmt, rustfmt_skip)]
+#![allow(clippy::undocumented_unsafe_blocks)]
 
 use mattis_bitboard::BitBoard;
 
