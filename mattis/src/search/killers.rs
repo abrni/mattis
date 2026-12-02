@@ -17,6 +17,10 @@ impl SearchKillers {
     }
 
     pub fn store(&mut self, ply: usize, m: ChessMove) {
+        if self.slot1(ply) == m {
+            return;
+        }
+
         self.0[ply][1] = self.0[ply][0];
         self.0[ply][0] = m;
     }
